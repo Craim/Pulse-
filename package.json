@@ -1,0 +1,10 @@
+{
+  "name": "pulse-music",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@capacitor/core": "^6.0.0",
+    "@capacitor/android": "^6.0.0",
+    "@capgo/capacitor-media-session": "^6.0.0"
+  }
+}
