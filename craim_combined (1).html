@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>Craim — DStv Decoder</title>
+<style>
+:root{--cy:#00d2ff;--bl:#0066ff;--tx:#f1f5f9;--mu:#9fb0c8;--glass:linear-gradient(to top,rgba(0,0,0,.92),rgba(0,0,0,.55) 65%,transparent)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#000;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:var(--tx);user-select:none;touch-action:none}
+button,input,textarea{font:inherit;color:inherit}
+/* Landscape lock: in portrait the whole app is rotated 90deg */
+#app{position:fixed;inset:0;overflow:hidden;background:#000}
+@media (orientation:portrait){#app{inset:auto;top:0;left:0;width:100vh;height:100vw;transform-origin:top left;transform:rotate(90deg) translateY(-100%)}}
+video{position:absolute;inset:0;width:100%;height:100%;object-fit:var(--fit,cover);background:#000}
+.ov{position:absolute;transition:opacity .25s,transform .25s}
+.off{opacity:0!important;pointer-events:none!important}
+#nosig{inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:radial-gradient(circle at 50% 40%,var(--tint,#12305f) 0,#04070d 85%)}
+#nosig .n{font:800 64px monospace;color:rgba(255,255,255,.14)}
+#nosig .t{font-size:22px;font-weight:800;margin:4px 0}
+#nosig .d{font-size:12px;color:var(--mu);margin-bottom:12px}
+#flash{inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.18) 0 2px,rgba(0,0,0,.6) 2px 4px);opacity:0;transition:opacity .17s;pointer-events:none;z-index:5}
+#flash.on{opacity:1;transition:none}
+#wm{top:12px;left:14px;display:flex;align-items:center;gap:6px;opacity:.85;z-index:4;pointer-events:none}
+.logo{min-width:44px;height:30px;padding:0 7px;border-radius:7px;display:flex;align-items:center;justify-content:center;font:800 11px monospace;border:1px solid rgba(255,255,255,.3)}
+#zap{top:12px;right:14px;font:800 40px monospace;color:#fff;text-shadow:0 2px 12px #000;z-index:9;pointer-events:none}
+#banner{left:0;right:0;bottom:0;padding:26px 22px 12px;background:var(--glass);z-index:8}
+.row{display:flex;align-items:center;gap:12px}
+.chn{font:800 26px monospace;color:var(--cy)}
+.nm{font-size:13px;color:var(--mu);font-weight:700}
+.now{font-size:20px;font-weight:800;margin-top:2px}
+.nxt{font-size:12px;color:#cbd5e1;margin-top:2px}
+.flags{display:flex;gap:5px;margin-left:auto}
+.flag{font-size:10px;font-weight:800;border:1px solid rgba(255,255,255,.5);border-radius:4px;padding:1px 5px}
+.bar{height:4px;background:rgba(255,255,255,.25);border-radius:9px;margin:8px 0;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--bl),var(--cy))}
+#syn{display:none;font-size:12px;color:#dbe4f0;margin:4px 0 6px;max-width:75%;line-height:1.4}
+#banner.info #syn{display:block}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+.b{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.16);border-radius:9px;padding:7px 11px;font-size:12px;font-weight:700;cursor:pointer}
+.b:active,.b.hl{background:var(--cy);color:#001018}
+.sp{flex:1}
+.live{background:#ff2a4b;font-size:10px;font-weight:800;padding:2px 7px;border-radius:5px}
+#mini{left:0;right:0;bottom:0;padding:30px 0 10px;background:var(--glass);z-index:7}
+#mini .lst{display:flex;gap:8px;overflow-x:auto;padding:0 16px;scrollbar-width:none;touch-action:pan-x}
+.mc{flex:0 0 190px;background:rgba(10,20,40,.72);border:1px solid rgba(255,255,255,.14);border-radius:11px;padding:8px 10px;cursor:pointer}
+.mc.cur{border-color:var(--cy);background:rgba(0,120,200,.4)}
+.mc b{font:800 12px monospace;color:var(--cy)}
+.mc div{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mc .x{color:var(--mu);font-size:10px}
+.panel{inset:0;background:rgba(3,7,14,.9);z-index:20;display:flex;flex-direction:column}
+.ph{display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid #1e2e4f;flex-wrap:wrap}
+.ph h2{font-size:15px;margin-right:6px}
+.chip{padding:5px 11px;border-radius:99px;font-size:11px;font-weight:700;background:#101b32;border:1px solid #1e2e4f;color:var(--mu);cursor:pointer}
+.chip.a{background:var(--cy);color:#001018;border-color:var(--cy)}
+.inp{background:#060d1a;border:1px solid #1e2e4f;border-radius:9px;padding:7px 10px;font-size:12px;outline:none;width:100%;margin-bottom:7px}
+#grid{flex:1;overflow:auto;position:relative;touch-action:pan-x pan-y}
+.gr{display:flex;height:42px;border-bottom:1px solid #14213a}
+.gn{position:sticky;left:0;z-index:3;flex:0 0 150px;display:flex;align-items:center;gap:7px;padding:0 8px;background:#0a1426;cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden}
+.gn.cur{background:#0d3a66}
+.gn b{font:800 12px monospace;color:var(--cy)}
+.gc{flex:0 0 150px;padding:5px 8px;font-size:11px;border-left:1px solid #14213a;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer;display:flex;align-items:center}
+.gc:active{background:var(--cy);color:#001018}
+.gh{position:sticky;top:0;z-index:4;background:#0a1426}
+.gh .gc{font-weight:800;color:var(--cy)}
+#nowline{position:absolute;top:0;bottom:0;width:2px;background:#ff2a4b;z-index:2;pointer-events:none}
+#menu{inset:0;background:rgba(3,7,14,.88);z-index:20;display:flex;flex-direction:column;justify-content:center;padding:0 22px}
+#menu h2{font-size:13px;color:var(--mu);margin-bottom:10px;letter-spacing:2px;text-transform:uppercase}
+#menu .sh{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none}
+.card{flex:0 0 150px;height:96px;border-radius:14px;background:linear-gradient(135deg,#102a52,#0a1830);border:1px solid #1e2e4f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-weight:800;font-size:13px;cursor:pointer}
+.card span{font-size:26px}
+.card:active{border-color:var(--cy)}
+#rem{top:50%;right:14px;transform:translateY(-50%);z-index:12;background:rgba(5,10,20,.92);border:1px solid #1e2e4f;border-radius:14px;padding:10px;width:190px}
+#rd{font:800 24px monospace;color:var(--cy);text-align:center;margin-bottom:8px;letter-spacing:5px}
+.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.kp button{background:#101b32;border:1px solid #1e2e4f;border-radius:9px;padding:9px 0;font:800 16px monospace;cursor:pointer}
+.kp button:active{background:var(--cy);color:#001018}
+#sheet{inset:0;background:rgba(0,0,0,.75);z-index:30;display:flex;align-items:center;justify-content:center}
+.sp2{width:min(560px,94%);max-height:92%;overflow:auto;background:#0a1222;border:1px solid #1e2e4f;border-radius:16px;padding:14px;touch-action:pan-y}
+.sp2 h3{font-size:14px;margin-bottom:8px}
+.sec{background:#101b32;border:1px solid #1e2e4f;border-radius:11px;padding:10px;margin-bottom:9px}
+.sec h4{font-size:12px;color:var(--cy);margin-bottom:6px}
+.sec p{font-size:11px;color:var(--mu);margin-bottom:7px}
+#toast{left:50%;top:14px;transform:translateX(-50%);z-index:60;background:rgba(10,20,40,.95);border:1px solid var(--cy);border-radius:99px;padding:7px 16px;font-size:12px;font-weight:700;white-space:nowrap}
+#splash{inset:0;z-index:100;background:radial-gradient(circle at 50% 45%,#0c1f40,#02050a 75%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;transition:opacity .6s}
+#splash .o{width:74px;height:74px;border-radius:22px;background:linear-gradient(135deg,var(--cy),var(--bl));box-shadow:0 0 44px rgba(0,210,255,.5);display:flex;align-items:center;justify-content:center;font:900 36px sans-serif;animation:pop .9s both}
+#splash .w{font:800 32px sans-serif;letter-spacing:8px;background:linear-gradient(90deg,#fff,var(--cy));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+#splash .s{font-size:11px;letter-spacing:3px;color:var(--mu)}
+#splash .t{margin-top:16px;font-size:12px;font-weight:700;color:var(--cy);animation:bl 1.2s infinite}
+@keyframes pop{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
+@keyframes bl{50%{opacity:.25}}
+.gpf{outline:3px solid var(--cy)!important;outline-offset:-3px;filter:brightness(1.35)}
+#padhelp{inset:0;background:rgba(0,0,0,.78);z-index:35;display:flex;align-items:center;justify-content:center}
+#padhelp table{width:100%;border-collapse:collapse;font-size:11.5px}
+#padhelp td{padding:4px 6px;border-bottom:1px solid #14213a}
+#padhelp td:first-child{font-weight:800;color:var(--cy);white-space:nowrap;width:34%}
+#padhelp h4{font-size:12px;color:var(--mu);margin:8px 0 2px;letter-spacing:1px}
+#b-ic{height:34px;max-width:60px;object-fit:contain;border-radius:6px;background:#ffffff14}#b-ic[hidden]{display:none}
+.tl{display:flex;justify-content:space-between;font-size:12px;color:var(--mu)}
+#b-nxt{color:#f5c44e;font-weight:700}
+#banner.ad .bar i{background:#4fd8ff}#banner.ad .live{background:#0891b2}#banner.ad .chn{color:#4fd8ff}
+</style>
+</head>
+<body>
+<div id="app">
+ <video id="v" playsinline autoplay></video>
+ <div id="nosig" class="ov"><div class="n" id="ns-n">201</div><div class="t" id="ns-t"></div><div class="d">No video feed assigned — local videos, a folder, or a stream URL.</div><button class="b hl" onclick="openSheet()">＋ Assign Feed</button></div>
+ <div id="flash" class="ov"></div>
+ <div id="wm" class="ov"><div class="logo" id="wm-l"></div></div>
+ <div id="zap" class="ov off"></div>
+
+ <div id="banner" class="ov off">
+  <div class="row"><img id="b-ic" hidden alt=""><div class="chn" id="b-n"></div><div><div class="nm" id="b-nm"></div><div class="now" id="b-now"></div></div>
+   <div class="flags"><span class="live" id="b-mode">LIVE</span><span class="flag" id="b-age"></span><span class="flag" id="b-aud"></span></div></div>
+  <div class="bar"><i id="b-bar"></i></div>
+  <div class="tl"><span id="b-clk"></span><span id="b-left"></span></div>
+  <div class="nxt" id="b-nxt"></div>
+  <div id="syn"></div>
+  <div class="btns" style="margin-top:8px">
+   <button class="b" onclick="menu(1)">☰ Menu</button><button class="b" onclick="epg(1)">▦ Guide</button><button class="b" onclick="mini(1)">⇆ Browse</button>
+   <button class="b" onclick="info()">ⓘ Info</button><button class="b" onclick="recall()">↺ Last</button><button class="b" onclick="rem()">123</button>
+   <span class="sp"></span>
+   <button class="b" onclick="seek(-10)">⏪</button><button class="b" onclick="goLive()">● LIVE</button><button class="b" id="pp" onclick="pp()">⏸</button><button class="b" onclick="mute()" id="mu">🔊</button>
+   <button class="b" onclick="step(-1)">CH−</button><button class="b" onclick="step(1)">CH+</button><button class="b" onclick="openSheet()">⚙ Feed</button>
+  </div>
+ </div>
+
+ <div id="mini" class="ov off"><div class="lst" id="mini-l"></div></div>
+
+ <div id="rem" class="ov off"><div id="rd">---</div><div class="kp" id="kp"></div></div>
+
+ <div id="epg" class="ov panel off">
+  <div class="ph"><h2>TV Guide</h2><div id="chips" style="display:flex;gap:6px;overflow-x:auto"></div><input class="inp" id="q" style="width:150px;margin:0" placeholder="Search…" oninput="drawEPG()"><button class="b" onclick="epg(0)" style="margin-left:auto">✕ Close</button></div>
+  <div id="grid"></div>
+ </div>
+
+ <div id="menu" class="ov off"><h2>Craim Hub</h2><div class="sh" id="hub"></div><button class="b" style="align-self:flex-start;margin-top:14px" onclick="menu(0)">✕ Close</button></div>
+
+ <div id="sheet" class="ov off"><div class="sp2">
+  <h3 id="sh-t">Assign Feed</h3>
+  <div class="sec"><h4>1. Local videos / folder</h4><p>Episodes loop one after another like a broadcast.</p>
+   <div class="btns"><button class="b hl" onclick="pickFiles('v')">📁 Video file(s)</button><button class="b" onclick="pickFolder('v')">🗂 Whole folder</button></div>
+   <input type="file" id="fm" multiple accept="video/*" hidden onchange="local(this.files)"><input type="file" id="ff" webkitdirectory multiple hidden onchange="local(this.files)"></div>
+  <div class="sec"><h4>2. Stream URL (.mp4 / .webm / .m3u8)</h4><input class="inp" id="url" placeholder="https://…"><div class="btns"><button class="b hl" onclick="saveUrl()">▶ Save &amp; tune</button><button class="b" onclick="clearFeed()">🗑 Clear feed</button></div></div>
+  <div class="sec"><h4>3. Bulk M3U playlist</h4><textarea class="inp" id="m3u" rows="3" placeholder="#EXTM3U&#10;#EXTINF:-1,CNN&#10;https://…"></textarea><div class="btns"><button class="b" onclick="mf.click()">📄 .m3u file</button><button class="b hl" onclick="importM3U()">⚡ Import</button></div><input type="file" id="mf" accept=".m3u,.m3u8,text/plain" hidden onchange="m3uFile(this.files[0])"></div>
+  <div class="sec"><h4>4. Ad breaks &amp; channel logo</h4><p>A ~1 minute ad break plays after every 2 shows on this channel. Logo shows in the banner.</p>
+   <div class="btns"><button class="b hl" onclick="pickFiles('a')">🎬 Ad file(s)</button><button class="b" onclick="pickFolder('a')">🗂 Ad folder</button><button class="b" onclick="clearAds()">🗑 Clear ads</button><button class="b" onclick="flg.click()">🖼 Logo</button></div>
+   <input type="file" id="fad" multiple accept="video/*" hidden onchange="adFiles(this.files)"><input type="file" id="fadf" webkitdirectory multiple hidden onchange="adFiles(this.files)"><input type="file" id="flg" accept="image/*" hidden onchange="logoFile(this.files[0])"></div>
+  <button class="b" onclick="closeSheet()">Close</button>
+ </div></div>
+
+ <div id="padhelp" class="ov off"><div class="sp2">
+  <h3>🎮 PS3 Controller</h3>
+  <p style="font-size:11px;color:var(--mu);margin-bottom:4px">Connect by USB or Bluetooth, then press any button once (the PS button works) so the browser detects it.</p>
+  <h4>WATCHING</h4>
+  <table>
+   <tr><td>D-pad / L-stick ▲▼</td><td>Channel up / down</td></tr>
+   <tr><td>D-pad ◀</td><td>⏪ Instant replay (10s)</td></tr>
+   <tr><td>D-pad ▶</td><td>Browse mini guide (◀▶ then ✕ to tune)</td></tr>
+   <tr><td>L1 / R1</td><td>Channel − / +</td></tr>
+   <tr><td>✕ Cross</td><td>Show / hide channel banner (OK on digits)</td></tr>
+   <tr><td>◯ Circle</td><td>Last channel (back)</td></tr>
+   <tr><td>▢ Square</td><td>Pause / play</td></tr>
+   <tr><td>△ Triangle</td><td>Info (synopsis)</td></tr>
+   <tr><td>L2</td><td>Mute</td></tr>
+   <tr><td>R2</td><td>TV Guide</td></tr>
+   <tr><td>Select</td><td>123 number pad</td></tr>
+   <tr><td>Start / PS</td><td>Hub menu</td></tr>
+   <tr><td>L3 (press L-stick)</td><td>Assign feed</td></tr>
+   <tr><td>R-stick ▲▼</td><td>Volume</td></tr>
+  </table>
+  <h4>IN MENUS, GUIDE, FEED SHEET, NUMBER PAD</h4>
+  <table>
+   <tr><td>D-pad / L-stick</td><td>Move highlight</td></tr>
+   <tr><td>✕ Cross</td><td>Select</td></tr>
+   <tr><td>◯ Circle / Start</td><td>Close / back</td></tr>
+   <tr><td>L1 / R1</td><td>Guide: previous / next category</td></tr>
+   <tr><td>▢ Square</td><td>Guide: search</td></tr>
+  </table>
+  <div class="btns" style="margin-top:10px"><button class="b hl" onclick="show('padhelp',0)">Close</button></div>
+ </div></div>
+ <div id="toast" class="ov off"></div>
+ <div id="splash" class="ov"><div class="o">C</div><div class="w">CRAIM</div><div class="s">DIGITAL TV DECODER</div><div class="t">TAP TO START</div></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),V=$('v');
+/* ---------- Real DStv lineup (hundred-blocks) ---------- */
+const CAT={G:['Entertainment','#1d4ed8'],D:['Docu & Lifestyle','#0f766e'],S:['Sports','#15803d'],U:['Ugandan & Regional','#b45309'],K:['Kids','#be185d'],M:['Music','#7c3aed'],N:['News','#b91c1c']};
+const RAW=`G:101 M-Net,106 M-Net Movies+,107 M-Net Movies Stars,108 M-Net Movies Legends,112 Studio Universal,113 Movie Room,114 KIX,117 Universal TV,118 Telemundo,119 Zee World,120 BBC Brit,121 Discovery Channel,122 Comedy Central,124 E! Entertainment,125 FOX,128 TNT Africa,129 BET,130 MTV,131 Lifetime,132 CBS Reality,133 TLC,134 BBC Lifestyle,135 Investigation Discovery,136 Discovery Family,137 TNT,148 Pearl Magic Prime,151 Africa Magic Showcase,152 Africa Magic Epic,153 Africa Magic Urban,154 Africa Magic Family,155 Real Time,157 Africa Magic Igbo,158 Maisha Magic East,161 Pearl Magic,163 Maisha Magic Plus,164 Maisha Magic Loko,165 Novelas+,168 ROK,169 ROK2
+D:170 CBS Justice,171 Discovery ID,172 History Channel,173 National Geographic,174 Nat Geo Wild,175 Food Network,176 The Home Channel,177 HGTV,178 Travel Channel,179 Curiosity Stream,180 People's Weather,181 Ignition,182 Love Nature,183 BBC Earth,186 History,190 Spice TV
+S:201 SuperSport Grandstand,202 SuperSport PSL,203 SuperSport Premier League,204 SuperSport LaLiga,205 SuperSport Football,206 SuperSport Variety 1,207 SuperSport Variety 2,208 SuperSport Variety 3,209 WWE Channel,210 SuperSport Action,211 SuperSport Rugby,212 SuperSport Cricket,213 SuperSport Golf,214 SuperSport Tennis,215 SuperSport Motorsport,218 ESPN,219 ESPN 2,220 SuperSport Kickoff,221 SuperSport Blitz,225 SuperSport Swahili,226 SuperSport Extra,227 SuperSport Events
+U:282 UBC,283 NTV Uganda,284 Bukedde TV,285 Spark TV,286 NBS TV,287 BBS Terefayina,288 Sanyuka TV,289 TV West,297 Channel 44,363 Channel One TV,374 Baba TV,377 NBS Sport,378 Bukedde TV 2,381 FUFA TV
+K:301 Cartoon Network,302 Cartoonito,303 Disney Channel,305 Nickelodeon,306 CBeebies,407 PBS Kids,408 DreamWorks
+M:320 Channel O,322 MTV Base,323 Trace Mziki
+N:401 CNN International,402 Sky News,406 Al Jazeera`;
+const CH=[];RAW.split('\n').forEach(l=>{const k=l[0];l.slice(2).split(',').forEach(s=>{const i=s.indexOf(' ');const n=+s.slice(0,i),name=s.slice(i+1);CH.push({n,name,k,cat:CAT[k][0],col:CAT[k][1],sh:name.replace(/SuperSport /,'SS ').replace(/[^A-Za-z0-9+ ]/g,'').split(' ').map(w=>w[0]).join('').slice(0,5).toUpperCase()||'TV'})})});
+CH.sort((a,b)=>a.n-b.n);
+const POOL={G:['Prime Time Drama','The Late Show','Blockbuster Night','Series Binge','Comedy Hour','Reality Rewind','Telenovela','Celebrity Replay','Weekend Movie'],D:['Wild Africa','Planet Earth','Cosmos Explorer','Home Makeover','Street Food Tour','Crime Files','History Uncovered','Weather Watch'],S:['Live Matchday','Post-Match Analysis','Goals of the Week','Fan Zone','Tactical Breakdown','Classic Replay','Fight Night','Highlights Show'],U:['Luganda News','Morning Show','Local Drama','Talk of the Town','Gospel Hour','Market Watch','Music Request','Evening Bulletin'],K:['Adventure Squad','Turbo Toons','Story Time','Cartoon Marathon','Super Heroes Club','Friends & Fun'],M:['Top 10 Africa','Afrobeats Countdown','Hip-Hop Hottest','Club Pulse','Chill Sessions','Video Mix'],N:['World Report','Breaking News','Business Focus','Inside Story','Global Headlines','Newsroom Live']};
+const SLOT=1800000,AGE=['PG','13','16','PG'],AUD=['STEREO','DD 5.1'];
+const slotTitle=(c,s)=>POOL[c.k][(c.n*7+s*13)%POOL[c.k].length];
+const nowSlot=()=>Math.floor(Date.now()/SLOT);
+/* ---------- State ---------- */
+let streams={};try{streams=JSON.parse(localStorage.getItem('craim_streams')||'{}')}catch(e){}
+const Q={};let cur=CH.find(c=>c.n==+(localStorage.getItem('craim_last')||201))||CH[0],last=null,filt='All',sheetCh=cur,digits='',tH,tZ,tT,tU;
+const st=c=>Q[c.n]?'local':streams[c.n]?'stream':'standby';
+const BREAK=60,AD={},ICON=(()=>{try{return JSON.parse(localStorage.getItem('craim_icons')||'{}')}catch(e){return{}}})();let REM=999;
+const hm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),mm=x=>{x=Math.max(0,x|0);return(x/60|0)+':'+String(x%60).padStart(2,'0')},fname=f=>f.name.replace(/\.[^.]+$/,'');
+const nowOf=c=>st(c)=='local'?(Q[c.n].ad?'Commercial Break':fname(Q[c.n].f[Q[c.n].i])):slotTitle(c,nowSlot());
+function nextOf(c){const q=st(c)=='local'?Q[c.n]:null;if(!q)return slotTitle(c,nowSlot()+1);if(q.ad)return fname(q.f[q.i]);return (q.c+1)%2==0&&(AD[c.n]||[]).length?'Commercial Break':fname(q.f[(q.i+1)%q.f.length])}
+const show=(id,on)=>$(id).classList.toggle('off',!on);
+const toast=m=>{const t=$('toast');t.textContent=m;show('toast',1);clearTimeout(tT);tT=setTimeout(()=>show('toast',0),2200)};
+/* ---------- Tuning ---------- */
+function tune(n,quiet){const c=CH.find(x=>x.n==n);if(!c)return toast('Channel '+n+' not available');
+ if(c!==cur){const o=Q[cur.n];if(o){o.shift=0;o.hold=null;$('pp').textContent='⏸'}last=cur;cur=c;try{localStorage.setItem('craim_last',c.n)}catch(e){}$('flash').classList.add('on');setTimeout(()=>$('flash').classList.remove('on'),60)}
+ $('wm-l').innerHTML=(ICON[c.n]?`<img src="${ICON[c.n]}" style="height:22px;margin-right:5px">`:'')+c.n+' '+c.sh;$('wm-l').style.background=c.col;
+ $('ns-n').textContent=c.n;$('ns-t').textContent=c.name;$('nosig').style.setProperty('--tint',c.col);
+ play();refreshBanner();if(!quiet)banner();if(!$('epg').classList.contains('off'))drawEPG()}
+/* ---------- Live broadcast clock: every channel keeps "airing" in real time, tuned in or not ---------- */
+const T0=(()=>{try{return JSON.parse(localStorage.getItem('craim_t0')||'{}')}catch(e){return{}}})();
+function t0for(n){if(!T0[n]){T0[n]=Date.now();try{localStorage.setItem('craim_t0',JSON.stringify(T0))}catch(e){}}return T0[n]}
+function resetT0(n){delete T0[n];try{localStorage.setItem('craim_t0',JSON.stringify(T0))}catch(e){}}
+const durOf=url=>new Promise(r=>{const v=document.createElement('video');v.preload='metadata';v.muted=true;
+ v.onloadedmetadata=()=>{const d=isFinite(v.duration)?v.duration:0;v.removeAttribute('src');v.load();r(d)};v.onerror=()=>r(0);v.src=url});
+async function prep(q,n){await Promise.all(q.f.map(async f=>{if(f.d==null)f.d=await durOf(f.url)}));
+ if(Q[n]!==q)return;if(!q.f.some(f=>f.d>0)){delete Q[n];toast('Could not read those videos');if(cur.n==n){play();refreshBanner()}return}
+ q.ready=true;if(cur.n==n){play();refreshBanner()}}
+function plan(n){const q=Q[n];if(!q||!q.ready)return null;const ads=(AD[n]||[]).filter(a=>a.d>0),eps=q.f.map((f,i)=>({f,i})).filter(x=>x.f.d>0);
+ const key=eps.length+'|'+ads.map(a=>a.url+a.d).join(',');if(q.pk===key)return q.pl;if(!eps.length)return null;
+ const reps=ads.length&&eps.length%2?2:1,items=[];let k=0,ai=0;
+ for(let r=0;r<reps;r++)eps.forEach((x,xi)=>{items.push({t:'ep',i:x.i,u:x.f.url,d:x.f.d,c:k});k++;
+  if(ads.length&&k%2==0){let left=BREAK;const nx=eps[(xi+1)%eps.length].i;
+   while(left>0.05){const a=ads[ai++%ads.length],d=Math.min(a.d,left);items.push({t:'ad',u:a.url,d,bs:BREAK-left,c:k,i:nx});left-=d}}});
+ let tot=0;items.forEach((it,x)=>{it.s=tot;it.n=x;tot+=it.d});q.pk=key;q.pl={items,tot};return q.pl}
+function where(n,t){const q=Q[n],p=plan(n);if(!p)return null;let o=((t-q.t0)/1000)%p.tot;if(o<0)o+=p.tot;
+ for(const it of p.items)if(o<it.s+it.d)return{it,off:o-it.s};const it=p.items[p.items.length-1];return{it,off:it.d}}
+function sync(){const s=st(cur);if(s!='local')return;const q=Q[cur.n];if(!q.ready||q.hold)return;
+ const now=Date.now(),w=where(cur.n,now-(q.shift||0)*1000);if(!w)return;const it=w.it;
+ q.i=it.i;q.c=it.c;q.ad=it.t=='ad'?{t0:now-(it.bs+w.off)*1000,cur:{url:it.u}}:null;
+ const k='l'+cur.n+':'+it.n+':'+it.u;
+ if(V.dataset.k!=k){V.dataset.k=k;V.src=it.u;V.play().catch(()=>{})}
+ else if(V.readyState>0){if(V.ended||Math.abs(V.currentTime-w.off)>2.5)V.currentTime=Math.min(w.off,Math.max(0,(V.duration||w.off)-.05));if(V.paused)V.play().catch(()=>{})}}
+V.addEventListener('loadedmetadata',()=>{const s=st(cur);
+ if(s=='local'){const q=Q[cur.n],w=q&&q.ready&&where(cur.n,Date.now()-(q.shift||0)*1000);if(w&&V.dataset.k.startsWith('l'+cur.n+':'+w.it.n+':')&&!q.hold)V.currentTime=Math.min(w.off,Math.max(0,(V.duration||w.off)-.05))}
+ else if(s=='stream'&&isFinite(V.duration)&&V.duration>0)V.currentTime=((Date.now()-t0for(cur.n))/1000)%V.duration;
+ if(!(Q[cur.n]&&Q[cur.n].hold))V.play().catch(()=>{})});
+function play(){const s=st(cur);show('nosig',s=='standby'||(s=='local'&&!Q[cur.n].ready));
+ if(s=='local'){if(Q[cur.n].ready)sync();else{V.pause();V.dataset.k=''}}
+ else if(s=='stream'){const k='s'+cur.n+streams[cur.n];if(V.dataset.k!=k){V.dataset.k=k;V.src=streams[cur.n];V.play().catch(()=>toast('Tap ⏯ to start stream'))}}
+ else{V.dataset.k='';V.pause();V.removeAttribute('src');V.load()}}
+V.onended=()=>{if(st(cur)=='local'){sync();refreshBanner();if(!$('epg').classList.contains('off'))drawEPG()}};
+setInterval(()=>{const a=Q[cur.n]&&Q[cur.n].i,b=Q[cur.n]&&!!Q[cur.n].ad;sync();const q=Q[cur.n];
+ if(q&&(q.i!==a||!!q.ad!==b)){if(q.ad)toast('📺 Ad break');refreshBanner();if(!$('epg').classList.contains('off'))drawEPG()}},500);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){sync();refreshBanner()}});
+function goLive(){const q=Q[cur.n];if(!q)return toast('Already live');q.shift=0;q.hold=null;$('pp').textContent='⏸';sync();toast('● LIVE')}
+function fit(){const c=document.documentElement.style.getPropertyValue('--fit')=='contain'?'cover':'contain';document.documentElement.style.setProperty('--fit',c);try{localStorage.setItem('craim_fit',c)}catch(e){}toast(c=='cover'?'Fill screen':'Fit (no crop)')}
+document.documentElement.style.setProperty('--fit',localStorage.getItem('craim_fit')||'cover');
+V.onerror=()=>{if(streams[cur.n])toast('Stream failed — check URL / HLS support')};
+const step=d=>{const i=CH.indexOf(cur);tune(CH[(i+d+CH.length)%CH.length].n)};
+const recall=()=>last?tune(last.n):toast('No previous channel');
+/* ---------- Banner (i-plate) ---------- */
+function refreshBanner(){const c=cur,sl=st(c),q=sl=='local'?Q[c.n]:null,ad=!!(q&&q.ad),s=nowSlot(),pp=(Date.now()%SLOT)/SLOT;let pct=pp*100,rem=(1-pp)*SLOT/1000;
+ if(ad){const e=(Date.now()-q.ad.t0)/1000;pct=e/BREAK*100;rem=Math.max(0,BREAK-e)}
+ else if(sl!='standby'&&V.duration&&isFinite(V.duration)){pct=V.currentTime/V.duration*100;rem=V.duration-V.currentTime}
+ REM=rem;$('banner').classList.toggle('ad',ad);
+ const ic=ICON[c.n];$('b-ic').hidden=!ic;if(ic)$('b-ic').src=ic;
+ $('b-n').textContent=c.n;$('b-nm').textContent=c.name+' • '+c.cat;$('b-now').textContent=nowOf(c);
+ $('b-nxt').textContent='UP NEXT · '+hm(Date.now()+rem*1000)+' · '+nextOf(c);
+ $('b-mode').textContent=ad?'AD BREAK':sl=='local'?((q.shift||0)>1?'DELAYED':'LIVE'):sl=='stream'?'STREAM':'DEMO';
+ $('b-age').textContent=AGE[(c.n+s)%4];$('b-aud').textContent=AUD[c.n%2];
+ $('b-bar').style.width=pct+'%';$('b-clk').textContent=hm(Date.now());$('b-left').textContent=mm(rem)+(ad?' to programme':' left');
+ $('syn').textContent=`${nowOf(c)} — a ${c.cat.toLowerCase()} programme on ${c.name}. Up next: ${nextOf(c)}.`}
+function banner(expand){hideAll(1);$('banner').classList.toggle('info',!!expand);show('banner',1);clearTimeout(tH);if(!expand)tH=setTimeout(()=>show('banner',0),4000)}
+function info(){const b=$('banner');if(b.classList.contains('off'))banner();else if(!b.classList.contains('info')){clearTimeout(tH);b.classList.add('info')}else banner()}
+function hideAll(keepZap){['banner','mini','rem'].forEach(i=>show(i,0));clearTimeout(tH)}
+setInterval(()=>{refreshBanner();if(REM<=30&&REM>0&&st(cur)!='standby'&&!V.paused&&!$('toast').classList.contains('on')&&$('banner').classList.contains('off'))toast('Up Next: '+nextOf(cur)+' · '+hm(Date.now()+REM*1000));if(!$('mini').classList.contains('off'))drawMini()},1000);
+/* ---------- Mini guide ---------- */
+function drawMini(){$('mini-l').innerHTML=CH.map(c=>`<div class="mc ${c===cur?'cur':''}" id="m${c.n}" onclick="tune(${c.n},1);mini(1)"><b>${c.n}</b> ${c.name}<div>▶ ${nowOf(c)}</div><div class="x">Next: ${nextOf(c)}</div></div>`).join('')}
+function mini(on){hideAll();if(on){drawMini();show('mini',1);const e=$('m'+cur.n);e&&e.scrollIntoView({inline:'center',block:'nearest'});clearTimeout(tH);tH=setTimeout(()=>show('mini',0),7000)}}
+/* ---------- Full grid EPG ---------- */
+function chips(){const a=['All','Assigned',...Object.values(CAT).map(c=>c[0])];$('chips').innerHTML=a.map(x=>`<span class="chip ${x==filt?'a':''}" onclick="filt='${x.replace(/'/g,"\\'")}';drawEPG()">${x}</span>`).join('')}
+function drawEPG(){chips();const q=$('q').value.trim().toLowerCase(),s0=nowSlot()-1,cols=8;
+ const L=CH.filter(c=>(filt=='All'||(filt=='Assigned'?st(c)!='standby':c.cat==filt))&&(!q||(c.name+' '+c.n+' '+nowOf(c)).toLowerCase().includes(q)));
+ let h=`<div style="min-width:${150+cols*150}px;position:relative"><div class="gr gh"><div class="gn" style="background:#0a1426">${L.length} ch</div>`;
+ for(let i=0;i<cols;i++){const t=new Date((s0+i)*SLOT);h+=`<div class="gc">${t.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hour12:false})}</div>`}
+ h+='</div>';
+ L.forEach(c=>{h+=`<div class="gr" id="g${c.n}"><div class="gn ${c===cur?'cur':''}" onclick="tune(${c.n},1);epg(0)"><b>${c.n}</b>${c.name}</div>`;
+  const U=st(c)=='local'?upc(c,cols-1):0;
+  for(let i=0;i<cols;i++){let t=slotTitle(c,s0+i),a=`tune(${c.n});epg(0)`;if(U){const it=i==0?prevEp(c):U[i-1];t=it.t;a=`skipTo(${c.n},${it.e},event)`}h+=`<div class="gc" onclick="${a}">${t}</div>`}h+='</div>'});
+ h+=`<div id="nowline" style="left:${150+(Date.now()/SLOT-s0)*150}px"></div></div>`;
+ const g=$('grid'),sx=g.scrollLeft,sy=g.scrollTop;g.innerHTML=h;g.scrollLeft=sx;g.scrollTop=sy}
+function prevEp(c){const q=Q[c.n],p=(q.i-1+q.f.length)%q.f.length;return{t:fname(q.f[p]),e:p}}
+function upc(c,k){const q=Q[c.n],ads=(AD[c.n]||[]).length,o=[];let i=q.i,n=q.c||0;if(q.ad)o.push({t:'Commercial Break',e:-1});
+ while(o.length<k){o.push({t:fname(q.f[i]),e:i});n++;i=(i+1)%q.f.length;if(n%2==0&&ads)o.push({t:'Commercial Break',e:-1})}return o.slice(0,k)}
+/* hidden: a real screen tap (isTrusted) on a listed show jumps straight to it; gamepad/keyboard clicks are untrusted so they only tune */
+function skipTo(n,e,ev){const q=Q[n];if(ev&&ev.isTrusted&&q&&e>=0&&e<q.f.length){q.i=e;q.ad=null}tune(n);epg(0)}
+function epg(on){hideAll();show('menu',0);show('epg',on);if(on){drawEPG();const r=$('g'+cur.n);r&&($('grid').scrollTop=r.offsetTop-80)}}
+/* ---------- Hub ---------- */
+$('hub').innerHTML=[['📺','Watch Now',"menu(0)"],['▦','TV Guide',"epg(1)"],['★','Playlist',"filt='Assigned';epg(1)"],['🔍','Search',"epg(1);setTimeout(()=>$('q').focus(),50)"],['📡','Feeds',"menu(0);openSheet()"],['⏪','Catch Up',"toast('Catch Up: use ⏪ on local feeds')"],['⤢','Fill / Fit screen',"menu(0);fit()"],['🎮','Controller',"menu(0);show('padhelp',1)"]].map(x=>`<div class="card" onclick="${x[2]}"><span>${x[0]}</span>${x[1]}</div>`).join('');
+function menu(on){hideAll();show('epg',0);show('menu',on)}
+/* ---------- Remote / digit zap ---------- */
+$('kp').innerHTML=[1,2,3,4,5,6,7,8,9,'⌫',0,'OK'].map(k=>`<button onclick="key('${k}')">${k}</button>`).join('');
+function rem(){const r=$('rem');show('rem',r.classList.contains('off'))}
+function key(k){if(k=='⌫')return zapClear();if(k=='OK')return zapGo();if(digits.length>=3)digits='';digits+=k;zapShow();clearTimeout(tZ);if(digits.length==3)zapGo();else tZ=setTimeout(zapGo,1800)}
+function zapShow(){$('zap').textContent=digits.padEnd(3,'-');show('zap',1);$('rd').textContent=digits.padEnd(3,'-')}
+function zapClear(){digits='';clearTimeout(tZ);show('zap',0);$('rd').textContent='---'}
+function zapGo(){const n=+digits;clearTimeout(tZ);zapClear();if(n)tune(n)}
+/* ---------- Transport (time-shift on local/stream) ---------- */
+function pp(){if(st(cur)=='standby')return toast('No feed to pause');
+ if(st(cur)=='local'){const q=Q[cur.n];if(!q.ready)return;if(!q.hold){q.hold=Date.now();V.pause();$('pp').textContent='▶'}else{q.shift=(q.shift||0)+(Date.now()-q.hold)/1000;q.hold=null;$('pp').textContent='⏸';sync();toast('Time-shifted · tap ● LIVE to catch up')}return}
+if(V.paused){V.play();$('pp').textContent='⏸'}else{V.pause();$('pp').textContent='▶'}}
+function seek(s){if(st(cur)=='standby')return toast('No feed assigned');
+ if(st(cur)=='local'){const q=Q[cur.n];if(!q.ready)return;q.shift=Math.max(0,(q.shift||0)-s);sync();return toast(s<0?'⏪ Instant replay':'⏩ Forward')}
+V.currentTime=Math.max(0,V.currentTime+s);toast('⏪ Instant replay')}
+function mute(){V.muted=!V.muted;$('mu').textContent=V.muted?'🔇':'🔊'}
+/* ---------- Feed manager ---------- */
+function openSheet(){sheetCh=cur;$('sh-t').textContent=`Assign Feed — CH ${cur.n} ${cur.name}`;$('url').value=streams[cur.n]||'';show('sheet',1)}
+const closeSheet=()=>show('sheet',0);
+/* ---------- Remember feeds between visits (IndexedDB) ---------- */
+const DB=new Promise((ok,no)=>{try{const r=indexedDB.open('craim',1);r.onupgradeneeded=()=>r.result.createObjectStore('feeds');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}});
+const idb=(m,...a)=>DB.then(db=>new Promise((ok,no)=>{const t=db.transaction('feeds',m=='get'||m=='getAllKeys'?'readonly':'readwrite'),r=t.objectStore('feeds')[m](...a);t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)}));
+const QT0=(()=>{try{return JSON.parse(localStorage.getItem('craim_qt0')||'{}')}catch(e){return{}}})(),PEND=[],VRX=/\.(mp4|mkv|webm|mov|m4v)$/i;
+const vids=fl=>[...fl].filter(f=>f.type.startsWith('video/')||VRX.test(f.name)).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+async function keep(key,src){try{await idb('put',src,key);if(src.files){toast('Saved on this device for next time');navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}}catch(e){toast('Too big to remember — re-pick it next time')}}
+async function walk(d,o){for await(const [k,h] of d.entries()){if(h.kind=='file'){if(VRX.test(h.name))o.push(await h.getFile())}else await walk(h,o)}return o}
+async function pickFolder(k){if(!window.showDirectoryPicker)return(k=='v'?ff:fadf).click();
+ try{const d=await showDirectoryPicker({mode:'read'}),f=await walk(d,[]);k=='v'?local(f,{dir:d}):adFiles(f,{dir:d})}catch(e){}}
+async function pickFiles(k){if(!window.showOpenFilePicker)return(k=='v'?fm:fad).click();
+ try{const hs=await showOpenFilePicker({multiple:true,types:[{description:'Video',accept:{'video/*':['.mp4','.mkv','.webm','.mov','.m4v']}}]}),f=await Promise.all(hs.map(h=>h.getFile()));k=='v'?local(f,{handles:hs}):adFiles(f,{handles:hs})}catch(e){}}
+function mkQ(n,v,t0){const q=Q[n]={f:v.map(f=>({name:f.name,url:URL.createObjectURL(f),d:null})),i:0,c:0,ad:null,ready:false,t0:t0||Date.now(),shift:0,hold:null};
+ QT0[n]=q.t0;try{localStorage.setItem('craim_qt0',JSON.stringify(QT0))}catch(e){}prep(q,n)}
+function setAds(n,v){const a=AD[n]=v.map(f=>({name:f.name,url:URL.createObjectURL(f),d:null}));Promise.all(a.map(async x=>{x.d=await durOf(x.url)})).then(()=>{if(cur.n==n)sync()})}
+function local(fl,src){const v=vids(fl);if(!v.length)return toast('No video files found');const n=sheetCh.n;
+ delete streams[n];resetT0(n);saveS();mkQ(n,v);closeSheet();tune(n);toast(v.length+' video(s) on CH '+n+' · going live');keep('v'+n,src||{files:v})}
+function adFiles(fl,src){const v=vids(fl);if(!v.length)return toast('No video files found');const n=sheetCh.n;setAds(n,v);keep('a'+n,src||{files:v});
+ if(!$('epg').classList.contains('off'))drawEPG();toast(v.length+' ad(s) on CH '+n+' · break after every 2 shows')}
+function clearAds(){delete AD[sheetCh.n];idb('delete','a'+sheetCh.n).catch(()=>{});toast('Ads cleared')}
+async function resolveRec(r,ask){if(r.files)return r.files;const hs=r.dir?[r.dir]:r.handles;
+ const ok=await Promise.all(hs.map(async h=>{let p=await h.queryPermission({mode:'read'});if(p!='granted'&&ask)p=await h.requestPermission({mode:'read'});return p=='granted'}));
+ if(!ok.every(Boolean))return null;return r.dir?walk(r.dir,[]):Promise.all(r.handles.map(h=>h.getFile()))}
+async function restore(ask){let todo;try{todo=ask?PEND.splice(0):(await idb('getAllKeys')).map(k=>({k}))}catch(e){return}
+ await Promise.all(todo.map(async t=>{let rec=t.rec;try{rec=rec||await idb('get',t.k);const f=await resolveRec(rec,ask);if(!f){PEND.push({k:t.k,rec});return}
+  const n=+t.k.slice(1),v=vids(f);if(!v.length)return;
+  if(t.k[0]=='v'){if(!Q[n])mkQ(n,v,QT0[n])}else if(!AD[n])setAds(n,v)}catch(e){toast('Could not reopen a saved feed — re-pick it')}}));
+ refreshBanner();if(!$('epg').classList.contains('off'))drawEPG()}
+function logoFile(f){if(!f)return;const im=new Image,u=URL.createObjectURL(f);im.onload=()=>{const k=Math.min(1,128/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.max(1,im.width*k|0);cv.height=Math.max(1,im.height*k|0);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);ICON[sheetCh.n]=cv.toDataURL('image/png');try{localStorage.setItem('craim_icons',JSON.stringify(ICON))}catch(e){}URL.revokeObjectURL(u);toast('Logo set on CH '+sheetCh.n);tune(sheetCh.n,1)};im.src=u}
+function saveUrl(){const u=$('url').value.trim();if(!u)return toast('Paste a URL');streams[sheetCh.n]=u;delete Q[sheetCh.n];idb('delete','v'+sheetCh.n).catch(()=>{});resetT0(sheetCh.n);saveS();closeSheet();tune(sheetCh.n)}
+function clearFeed(){idb('delete','v'+sheetCh.n).catch(()=>{});idb('delete','a'+sheetCh.n).catch(()=>{});delete QT0[sheetCh.n];delete Q[sheetCh.n];delete AD[sheetCh.n];delete streams[sheetCh.n];resetT0(sheetCh.n);if(cur.n==sheetCh.n)V.dataset.k='';saveS();closeSheet();tune(sheetCh.n);toast('CH '+sheetCh.n+' reset')}
+const saveS=()=>{try{localStorage.setItem('craim_streams',JSON.stringify(streams))}catch(e){}};
+const m3uFile=f=>{if(!f)return;const r=new FileReader();r.onload=e=>{$('m3u').value=e.target.result;importM3U()};r.readAsText(f)};
+function importM3U(){const L=$('m3u').value.split(/\r?\n/);let nm='',E=[];L.forEach(l=>{l=l.trim();if(l.startsWith('#EXTINF'))nm=l.split(',').slice(1).join(',').trim();else if(l&&l[0]!='#'){E.push([nm,l]);nm=''}});
+ let k=0;E.forEach(([n,u])=>{const l=n.toLowerCase();let t=l&&CH.find(c=>c.name.toLowerCase()==l||(l.length>2&&(c.name.toLowerCase().includes(l)||l.includes(c.name.toLowerCase()))));if(!t)t=CH.find(c=>st(c)=='standby');if(t){streams[t.n]=u;resetT0(t.n);k++}});
+ saveS();closeSheet();tune(cur.n,1);toast('Imported '+k+' stream(s)')}
+/* ---------- Gestures & keys ---------- */
+let sx,sy,st0;const A=$('app');
+A.addEventListener('pointerdown',e=>{if(e.target.closest('.panel,#menu,#sheet,#banner,#mini,#rem,button,input,textarea'))return sx=null;sx=e.clientX;sy=e.clientY;st0=Date.now()});
+A.addEventListener('pointerup',e=>{if(sx==null)return;let dx=e.clientX-sx,dy=e.clientY-sy;
+ if(matchMedia('(orientation:portrait)').matches){[dx,dy]=[dy,-dx]}
+ if(Math.abs(dx)<14&&Math.abs(dy)<14){$('banner').classList.contains('off')?banner():hideAll()}
+ else if(Math.abs(dx)>Math.abs(dy))step(dx<0?1:-1);
+ else if(dy<0)mini(1);else hideAll();sx=null});
+document.addEventListener('keydown',e=>{if(e.target.tagName=='INPUT'||e.target.tagName=='TEXTAREA')return;const k=e.key;
+ if(/^\d$/.test(k))key(k);else if(k=='Enter')digits?zapGo():banner();else if(k=='ArrowUp'||k=='PageUp')step(1);else if(k=='ArrowDown'||k=='PageDown')step(-1);
+ else if(k=='ArrowLeft')seek(-10);else if(k=='ArrowRight')mini(1);else if(k=='i'||k=='I')info();else if(k=='g'||k=='G')epg(1);else if(k=='m'||k=='M')menu(1);else if(k=='b'||k=='B'||k=='Backspace')recall();
+ else if(k==' ')pp();else if(k=='Escape'){epg(0);menu(0);closeSheet();hideAll()}});
+/* ---------- PS3 controller (Gamepad API) ---------- */
+const GP={prev:{},rep:{},el:null},DIRS=['UP','DOWN','LEFT','RIGHT'],isOn=id=>!$(id).classList.contains('off');
+const gpSel={sheet:'#sheet .b,#sheet .inp',epg:'#epg .gn,#epg .chip,#epg .b,#epg input',menu:'#hub .card,#menu .b',rem:'#kp button',help:'#padhelp .b'};
+const gpMode=()=>isOn('padhelp')?'help':isOn('sheet')?'sheet':isOn('epg')?'epg':isOn('menu')?'menu':isOn('rem')?'rem':isOn('mini')?'mini':'tv';
+const gpList=m=>[...document.querySelectorAll(gpSel[m]||'x-none')].filter(e=>e.getClientRects().length);
+function gpNorm(p){const b=p.buttons,v=i=>!!(b[i]&&(b[i].pressed||b[i].value>.5));
+ const m=p.mapping=='standard'?{X:0,O:1,SQ:2,TRI:3,L1:4,R1:5,L2:6,R2:7,SEL:8,START:9,L3:10,R3:11,UP:12,DOWN:13,LEFT:14,RIGHT:15,PS:16}
+  :{SEL:0,L3:1,R3:2,START:3,UP:4,RIGHT:5,DOWN:6,LEFT:7,L2:8,R2:9,L1:10,R1:11,TRI:12,O:13,X:14,SQ:15,PS:16};
+ const o={};for(const k in m)o[k]=v(m[k]);const a=p.axes;return{b:o,ax:[a[0]||0,a[1]||0]}}
+function gpFocus(e){GP.el&&GP.el.classList.remove('gpf');GP.el=e;e.classList.add('gpf');e.scrollIntoView({block:'nearest',inline:'nearest'})}
+function gpNav(m,dir){const L=gpList(m);if(!L.length)return;
+ if(!GP.el||!L.includes(GP.el))return gpFocus((m=='epg'&&L.find(e=>e.classList.contains('cur')))||L[0]);
+ const port=matchMedia('(orientation:portrait)').matches,ctr=e=>{const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return port?[y,-x]:[x,y]};
+ const [cx,cy]=ctr(GP.el),h=dir=='LEFT'||dir=='RIGHT';let best=null,bs=1e9;
+ L.forEach(e=>{if(e===GP.el)return;const [x,y]=ctr(e),dx=x-cx,dy=y-cy;
+  if(!(dir=='RIGHT'?dx>4:dir=='LEFT'?dx<-4:dir=='DOWN'?dy>4:dy<-4))return;
+  const sc=(h?Math.abs(dx):Math.abs(dy))+(h?Math.abs(dy):Math.abs(dx))*3;if(sc<bs){bs=sc;best=e}});
+ if(best)gpFocus(best)}
+function gpClose(m){({help:()=>show('padhelp',0),sheet:closeSheet,epg:()=>epg(0),menu:()=>menu(0),rem:()=>show('rem',0)})[m]()}
+function gpUI(m,k){
+ if(k=='O'||k=='START'||(m=='help'&&k=='X')){const a=document.activeElement;if(a&&(a.tagName=='INPUT'||a.tagName=='TEXTAREA')){a.blur();return}return gpClose(m)}
+ if(m=='rem'&&k=='SEL')return gpClose(m);if(m=='menu'&&k=='PS')return gpClose(m);if(m=='epg'&&k=='R2')return gpClose(m);
+ if(m=='epg'&&(k=='L1'||k=='R1')){const a=['All','Assigned',...Object.values(CAT).map(c=>c[0])];filt=a[(a.indexOf(filt)+(k=='R1'?1:-1)+a.length)%a.length];drawEPG();GP.el=null;return}
+ if(m=='epg'&&k=='SQ')return $('q').focus();
+ if(DIRS.includes(k))return gpNav(m,k);
+ if(k=='X'){const L=gpList(m);if(!GP.el||!L.includes(GP.el))return gpNav(m,'DOWN');const e=GP.el,i=L.indexOf(e);
+  if(e.tagName=='INPUT'||e.tagName=='TEXTAREA')return e.focus();e.click();
+  setTimeout(()=>{if(gpMode()==m){const L2=gpList(m);if(!L2.includes(GP.el)&&L2[i])gpFocus(L2[i])}},40)}}
+function gpMini(d){step(d);tune(cur.n,1);mini(1)}
+function gpVol(d){V.volume=Math.min(1,Math.max(0,V.volume+d));if(V.muted){V.muted=false;$('mu').textContent='🔊'}toast('🔊 Volume '+Math.round(V.volume*100)+'%')}
+function gpPress(k){
+ const sp=document.getElementById('splash');if(sp){if(k=='X'||k=='START'||k=='PS')sp.click();return}
+ const m=gpMode();if(m!='tv'&&m!='mini')return gpUI(m,k);
+ if(m=='mini'){if(k=='LEFT'||k=='L1')return gpMini(-1);if(k=='RIGHT'||k=='R1')return gpMini(1);if(k=='X'||k=='O'||k=='DOWN')return k=='X'?banner():hideAll()}
+ const t={UP:()=>step(1),DOWN:()=>step(-1),L1:()=>step(-1),R1:()=>step(1),LEFT:()=>seek(-10),RIGHT:()=>mini(1),
+  X:()=>digits?zapGo():isOn('banner')?hideAll():banner(),O:recall,SQ:pp,TRI:info,L2:mute,R2:()=>epg(1),SEL:rem,START:()=>menu(1),PS:()=>menu(1),L3:openSheet};
+ t[k]&&t[k]()}
+function gpTick(){let p=null;for(const x of (navigator.getGamepads?navigator.getGamepads():[]))if(x&&x.connected){p=x;break}
+ if(p){const n=gpNorm(p),b=n.b,now=performance.now();
+  b.UP=b.UP||n.ax[1]<-.6;b.DOWN=b.DOWN||n.ax[1]>.6;b.LEFT=b.LEFT||n.ax[0]<-.6;b.RIGHT=b.RIGHT||n.ax[0]>.6;
+  for(const k in b){if(b[k]){if(!GP.prev[k]){GP.prev[k]=1;GP.rep[k]=now+420;gpPress(k)}else if(DIRS.includes(k)&&now>GP.rep[k]){GP.rep[k]=now+130;gpPress(k)}}else GP.prev[k]=0}
+  if(p.mapping=='standard'&&gpMode()=='tv'&&!document.getElementById('splash')){const ry=p.axes[3]||0;if(Math.abs(ry)>.5)gpVol(-ry*.012)}}
+ requestAnimationFrame(gpTick)}
+addEventListener('gamepadconnected',e=>toast('🎮 '+e.gamepad.id.replace(/\(.*$/,'').slice(0,28)+' connected'));
+addEventListener('gamepaddisconnected',()=>toast('🎮 Controller disconnected'));
+requestAnimationFrame(gpTick);
+/* ---------- Fullscreen + landscape lock ---------- */
+function goFS(){const d=document.documentElement;if(!document.fullscreenElement&&!document.webkitFullscreenElement&&!d.requestFullscreen&&d.webkitRequestFullscreen)d.webkitRequestFullscreen();
+ else if(!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen({navigationUI:'hide'}).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})).catch(()=>{});
+ else if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{})}
+document.addEventListener('pointerdown',()=>{if(!document.fullscreenElement&&!document.webkitFullscreenElement)goFS()},true);
+/* ---------- Boot ---------- */
+$('splash').onclick=()=>{goFS();$('splash').style.opacity=0;setTimeout(()=>$('splash').remove(),650);if(PEND.length){toast('Reopening your channels…');restore(true)}tune(cur.n)};
+tune(cur.n,1);restore(false);
+</script>
+</body>
+</html>
